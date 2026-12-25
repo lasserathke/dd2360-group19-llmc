@@ -32,6 +32,8 @@ the layernorms are connected to the residuals so we += in layernorm backward.
 #include "llmc/tokenizer.h"
 // defines: dataloader_init, dataloader_reset, dataloader_next_batch, dataloader_free
 #include "llmc/dataloader.h"
+// for the reduced precision
+#include "cuda_fp16.h"
 
 // ----------------------------------------------------------------------------
 // CUDA utils
@@ -61,6 +63,108 @@ void cublasCheck(cublasStatus_t status, const char *file, int line)
 
 static cublasComputeType_t cublas_compute_type;
 cublasHandle_t cublas_handle;
+
+// Group 19 (Martin): Reduced precision / loss scaling flags (off by default)
+#ifndef USE_LOSS_SCALING
+#define USE_LOSS_SCALING 0
+#endif
+
+#ifndef LOSS_SCALE_VALUE
+#define LOSS_SCALE_VALUE 1024.0f
+#endif
+
+#ifndef USE_FP16_MATMUL
+#define USE_FP16_MATMUL 0
+#endif
+
+#ifndef USE_FP16_MASTER_CACHE
+#define USE_FP16_MASTER_CACHE 0
+#endif
+
+#if USE_FP16_MATMUL
+static __half* g_fp16_bufA = NULL;
+static __half* g_fp16_bufB = NULL;
+static size_t g_fp16_capA = 0;
+static size_t g_fp16_capB = 0;
+
+#if USE_FP16_MASTER_CACHE
+static const float* g_params_fp32_base = NULL;
+static __half* g_params_fp16_memory = NULL;
+static size_t g_num_params = 0;
+
+static inline const __half* lookup_fp16_weight(const float* ptr) {
+    if (g_params_fp16_memory != NULL && ptr >= g_params_fp32_base && ptr < g_params_fp32_base + g_num_params) {
+        return g_params_fp16_memory + (ptr - g_params_fp32_base);
+    }
+    return NULL;
+}
+#endif
+
+// Scalar fallback for unaligned sub-pointers or tail elements
+__global__ void fp32_to_fp16_kernel(__half* out, const float* inp, size_t N) {
+    size_t idx = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < N) {
+        out[idx] = __float2half(inp[idx]);
+    }
+}
+
+// Vectorized: 1 thread converts 4 floats (128-bit load) -> 4 halfs (two __half2 stores)
+__global__ void fp32_to_fp16_vec4_kernel(__half2* out, const float4* inp, size_t N4) {
+    size_t idx = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < N4) {
+        float4 v = inp[idx];
+        out[2 * idx + 0] = __float22half2_rn(make_float2(v.x, v.y));
+        out[2 * idx + 1] = __float22half2_rn(make_float2(v.z, v.w));
+    }
+}
+
+static inline void cast_fp32_to_fp16(__half* dst, const float* src, size_t N) {
+    const int block_size = 256;
+    if (((uintptr_t)src & 15) == 0 && ((uintptr_t)dst & 7) == 0 && N >= 4) {
+        size_t N4 = N / 4;
+        size_t grid_size = CEIL_DIV(N4, (size_t)block_size);
+        fp32_to_fp16_vec4_kernel<<<(unsigned int)grid_size, block_size>>>((__half2*)dst, (const float4*)src, N4);
+        size_t tail = N % 4;
+        if (tail > 0) {
+            size_t done = N4 * 4;
+            fp32_to_fp16_kernel<<<1, 32>>>(dst + done, src + done, tail);
+        }
+    } else {
+        size_t grid_size = CEIL_DIV(N, (size_t)block_size);
+        fp32_to_fp16_kernel<<<(unsigned int)grid_size, block_size>>>(dst, src, N);
+    }
+    cudaCheck(cudaGetLastError());
+}
+
+#if USE_FP16_MASTER_CACHE
+static inline void sync_fp16_master_weights(const float* params_fp32, size_t num_params) {
+    if (g_params_fp16_memory == NULL) {
+        g_params_fp32_base = params_fp32;
+        g_num_params = num_params;
+        cudaCheck(cudaMalloc((void**)&g_params_fp16_memory, num_params * sizeof(__half)));
+        printf("allocated %zu MiB for cached FP16 weights\n", (num_params * sizeof(__half)) >> 20);
+    }
+    cast_fp32_to_fp16(g_params_fp16_memory, params_fp32, num_params);
+}
+#endif
+
+static inline void free_fp16_scratch() {
+    if (g_fp16_bufA != NULL) { cudaCheck(cudaFree(g_fp16_bufA)); g_fp16_bufA = NULL; g_fp16_capA = 0; }
+    if (g_fp16_bufB != NULL) { cudaCheck(cudaFree(g_fp16_bufB)); g_fp16_bufB = NULL; g_fp16_capB = 0; }
+#if USE_FP16_MASTER_CACHE
+    if (g_params_fp16_memory != NULL) { cudaCheck(cudaFree(g_params_fp16_memory)); g_params_fp16_memory = NULL; g_params_fp32_base = NULL; g_num_params = 0; }
+#endif
+}
+
+static inline void ensure_fp16_scratch(__half** buf, size_t* cap, size_t needed) {
+    if (needed > *cap) {
+        if (*buf != NULL) { cudaCheck(cudaFree(*buf)); }
+        cudaCheck(cudaMalloc((void**)buf, needed * sizeof(__half)));
+        *cap = needed;
+    }
+}
+
+#endif
 
 // ----------------------------------------------------------------------------
 // Group 19 (Lasse): Tensor Core mode for the 8 cuBLAS matmuls
@@ -94,10 +198,40 @@ void setup_tensor_core_mode(const cudaDeviceProp& deviceProp) {
 void cublas_gemm(cublasOperation_t transa, cublasOperation_t transb, int m, int n, int k,
                  const float* alpha, const float* A, int lda, const float* B, int ldb,
                  const float* beta, float* C, int ldc) {
+#if USE_FP16_MATMUL
+    int colsA = (transa == CUBLAS_OP_N) ? k : m;
+    int colsB = (transb == CUBLAS_OP_N) ? n : k;
+    size_t sizeA = (size_t)lda * (size_t)colsA;
+    size_t sizeB = (size_t)ldb * (size_t)colsB;
+
+    const __half* ptrA = NULL;
+    const __half* ptrB = NULL;
+#if USE_FP16_MASTER_CACHE
+    ptrA = lookup_fp16_weight(A);
+    ptrB = lookup_fp16_weight(B);
+#endif
+    if (ptrA == NULL) {
+        ensure_fp16_scratch(&g_fp16_bufA, &g_fp16_capA, sizeA);
+        cast_fp32_to_fp16(g_fp16_bufA, A, sizeA);
+        ptrA = g_fp16_bufA;
+    }
+    if (ptrB == NULL) {
+        ensure_fp16_scratch(&g_fp16_bufB, &g_fp16_capB, sizeB);
+        cast_fp32_to_fp16(g_fp16_bufB, B, sizeB);
+        ptrB = g_fp16_bufB;
+    }
+
+    cublasCheck(cublasGemmEx(cublas_handle, transa, transb, m, n, k,
+                             alpha, ptrA, CUDA_R_16F, lda,
+                             ptrB, CUDA_R_16F, ldb,
+                             beta, C, CUDA_R_32F, ldc,
+                             CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT));
+#else
     cublasCheck(cublasGemmEx(cublas_handle, transa, transb, m, n, k,
                              alpha, A, CUDA_R_32F, lda, B, CUDA_R_32F, ldb,
                              beta, C, CUDA_R_32F, ldc,
                              cublas_compute_type, CUBLAS_GEMM_DEFAULT));
+#endif
 }
 
 // Same arguments as cublasSgemmStridedBatched, with the Tensor Core mode (see cublas_gemm).
@@ -105,11 +239,29 @@ void cublas_gemm_strided_batched(cublasOperation_t transa, cublasOperation_t tra
                                  const float* alpha, const float* A, int lda, long long strideA,
                                  const float* B, int ldb, long long strideB,
                                  const float* beta, float* C, int ldc, long long strideC, int batchCount) {
+#if USE_FP16_MATMUL
+    int colsA = (transa == CUBLAS_OP_N) ? k : m;
+    int colsB = (transb == CUBLAS_OP_N) ? n : k;
+    size_t sizeA = (size_t)(batchCount - 1) * (size_t)strideA + (size_t)lda * (size_t)colsA;
+    size_t sizeB = (size_t)(batchCount - 1) * (size_t)strideB + (size_t)ldb * (size_t)colsB;
+
+    ensure_fp16_scratch(&g_fp16_bufA, &g_fp16_capA, sizeA);
+    ensure_fp16_scratch(&g_fp16_bufB, &g_fp16_capB, sizeB);
+    cast_fp32_to_fp16(g_fp16_bufA, A, sizeA);
+    cast_fp32_to_fp16(g_fp16_bufB, B, sizeB);
+
+    cublasCheck(cublasGemmStridedBatchedEx(cublas_handle, transa, transb, m, n, k,
+                                           alpha, g_fp16_bufA, CUDA_R_16F, lda, strideA,
+                                           g_fp16_bufB, CUDA_R_16F, ldb, strideB,
+                                           beta, C, CUDA_R_32F, ldc, strideC, batchCount,
+                                           CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT));
+#else
     cublasCheck(cublasGemmStridedBatchedEx(cublas_handle, transa, transb, m, n, k,
                                            alpha, A, CUDA_R_32F, lda, strideA,
                                            B, CUDA_R_32F, ldb, strideB,
                                            beta, C, CUDA_R_32F, ldc, strideC, batchCount,
                                            cublas_compute_type, CUBLAS_GEMM_DEFAULT));
+#endif
 }
 
 namespace cg = cooperative_groups;
@@ -549,6 +701,9 @@ __global__ void adamw_kernel2(float* params_memory, float* grads_memory, float* 
    int i = blockIdx.x * blockDim.x + threadIdx.x;
    if (i >= num_parameters) return;  // guard
    float grad = grads_memory[i];
+#if USE_LOSS_SCALING
+    grad *= (1.0f / LOSS_SCALE_VALUE);
+#endif
    float m = m_memory[i];
    float v = v_memory[i];
    // update the first moment (momentum)
@@ -638,8 +793,11 @@ __global__ void fused_classifier_kernel3(float* logits, float* losses, float* pr
         losses[idx] = -logf(prob);
     }
 
-    // very sensible default for dlosses is 1/(B*T), which is the uniform loss
+    // very sensible default for dlosses is 1/(B*T), which is the uniform lossW
     float dloss = dlosses != NULL ? dlosses[idx] : 1.0f / (B*T);
+#if USE_LOSS_SCALING
+    dloss *= LOSS_SCALE_VALUE;
+#endif
     // calculate the gradients directly, saves bandwidth from probs during training
     // but also supports writing probs for inference-only and debugging
     const float* logits_vec = logits + idx * P;
@@ -1205,6 +1363,9 @@ void gpt2_build_from_checkpoint(GPT2 *model, const char* checkpoint_path) {
     float* params_memory_cpu = (float*)mallocCheck(num_parameters * sizeof(float));
     freadCheck(params_memory_cpu, sizeof(float), num_parameters, model_file);
     cudaCheck(cudaMemcpy(model->params_memory, params_memory_cpu, num_parameters * sizeof(float), cudaMemcpyHostToDevice));
+#if USE_FP16_MATMUL && USE_FP16_MASTER_CACHE
+    sync_fp16_master_weights(model->params_memory, model->num_parameters);
+#endif
     free(params_memory_cpu);
     fcloseCheck(model_file);
 
@@ -1509,6 +1670,9 @@ void gpt2_update(GPT2 *model, float learning_rate, float beta1, float beta2, flo
                                               model->num_parameters,
                                               learning_rate, beta1, beta2, beta1_correction, beta2_correction, eps, weight_decay);
     cudaCheck(cudaGetLastError());
+#if USE_FP16_MATMUL && USE_FP16_MASTER_CACHE
+    sync_fp16_master_weights(model->params_memory, model->num_parameters);
+#endif
 }
 
 void gpt2_free(GPT2 *model) {
@@ -1669,6 +1833,18 @@ int main(int argc, char *argv[]) {
     setup_tensor_core_mode(deviceProp);
     printf("+-----------------------+----------------------------------------------------+\n");
 
+#if USE_LOSS_SCALING
+        printf("| loss scaling          | %-50.1f |\n", (float)LOSS_SCALE_VALUE);
+#else
+        printf("| loss scaling          | %-50s |\n", "off");
+#endif
+
+#if USE_FP16_MATMUL
+    printf("| fp16 matmul inputs    | %-50s |\n", "on (CUDA_R_16F A/B, FP32 C/acc)");
+#else
+    printf("| fp16 matmul inputs    | %-50s |\n", "off");
+#endif
+
     // build the GPT-2 model from a checkpoint
     GPT2 model;
     gpt2_build_from_checkpoint(&model, "gpt2_124M.bin");
@@ -1796,6 +1972,9 @@ int main(int argc, char *argv[]) {
     gpt2_free(&model);
     free(cpu_logits);
     free(gen_tokens);
+#if USE_FP16_MATMUL
+    free_fp16_scratch();
+#endif
     cublasCheck(cublasDestroy(cublas_handle));
     logger_free(&logger);
 

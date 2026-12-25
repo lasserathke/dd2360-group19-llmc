@@ -1,0 +1,53 @@
+configuration,category,ms_per_step,percent_of_gpu_time
+baseline,cuBLAS matmuls: backward + attention,678.9,61.6
+baseline,Forward matmul (hand-written),320.0,29.0
+baseline,Attention (non-matmul),40.6,3.7
+baseline,LayerNorm,14.1,1.3
+baseline,Optimizer (AdamW),13.6,1.2
+baseline,GELU,12.1,1.1
+baseline,Classifier + loss,11.2,1.0
+baseline,Bias gradient,8.2,0.7
+baseline,Residual,3.5,0.3
+baseline,Embedding,0.3,0.0
+fp16_tc_no_ls,Forward matmul (hand-written),314.5,45.9
+fp16_tc_no_ls,cuBLAS matmuls: backward + attention,267.9,39.1
+fp16_tc_no_ls,Attention (non-matmul),40.5,5.9
+fp16_tc_no_ls,LayerNorm,14.1,2.1
+fp16_tc_no_ls,Optimizer (AdamW),13.6,2.0
+fp16_tc_no_ls,GELU,12.0,1.8
+fp16_tc_no_ls,Classifier + loss,11.2,1.6
+fp16_tc_no_ls,Bias gradient,8.1,1.2
+fp16_tc_no_ls,Residual,3.5,0.5
+fp16_tc_no_ls,Embedding,0.3,0.0
+fp16_tc_ls,Forward matmul (hand-written),314.3,45.2
+fp16_tc_ls,cuBLAS matmuls: backward + attention,276.8,39.8
+fp16_tc_ls,Attention (non-matmul),40.7,5.9
+fp16_tc_ls,LayerNorm,14.1,2.0
+fp16_tc_ls,Optimizer (AdamW),13.6,2.0
+fp16_tc_ls,GELU,12.1,1.7
+fp16_tc_ls,Classifier + loss,11.2,1.6
+fp16_tc_ls,Bias gradient,8.2,1.2
+fp16_tc_ls,Residual,3.5,0.5
+fp16_tc_ls,Embedding,0.3,0.0
+fp16_matmul_ls,Forward matmul (hand-written),306.3,47.8
+fp16_matmul_ls,cuBLAS matmuls: backward + attention,126.6,19.8
+fp16_matmul_ls,FP32->FP16 cast,105.3,16.4
+fp16_matmul_ls,Attention (non-matmul),40.2,6.3
+fp16_matmul_ls,LayerNorm,13.9,2.2
+fp16_matmul_ls,Optimizer (AdamW),13.6,2.1
+fp16_matmul_ls,GELU,11.9,1.9
+fp16_matmul_ls,Classifier + loss,11.2,1.7
+fp16_matmul_ls,Bias gradient,8.0,1.2
+fp16_matmul_ls,Residual,3.5,0.6
+fp16_matmul_ls,Embedding,0.3,0.0
+fp16_cache_ls,Forward matmul (hand-written),305.4,47.7
+fp16_cache_ls,cuBLAS matmuls: backward + attention,126.9,19.8
+fp16_cache_ls,FP32->FP16 cast,105.2,16.4
+fp16_cache_ls,Attention (non-matmul),40.2,6.3
+fp16_cache_ls,LayerNorm,13.9,2.2
+fp16_cache_ls,Optimizer (AdamW),13.6,2.1
+fp16_cache_ls,GELU,11.9,1.9
+fp16_cache_ls,Classifier + loss,11.2,1.7
+fp16_cache_ls,Bias gradient,8.0,1.2
+fp16_cache_ls,Residual,3.5,0.6
+fp16_cache_ls,Embedding,0.3,0.0

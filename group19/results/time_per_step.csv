@@ -1,3 +1,7 @@
 configuration,ms_per_step,tokens_per_s,speedup_vs_baseline,val_loss,test_ok,commit
-baseline,766.6,5343,1.0,3.59641,1,cd02d53
-tensor_cores,394.2,10391,1.94,3.596252,0,cd02d53
+baseline,759.3,5394,1.0,3.596413,1,042f550
+tensor_cores,393.8,10401,1.93,3.596765,0,042f550
+fp16_tc_no_ls,393.6,10406,1.93,3.596879,0,042f550
+fp16_tc_ls,393.6,10406,1.93,3.59563,0,042f550
+fp16_matmul_ls,408.0,10040,1.86,3.611939,0,042f550
+fp16_cache_ls,408.0,10040,1.86,3.611734,0,042f550
