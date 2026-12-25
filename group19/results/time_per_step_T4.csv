@@ -1,0 +1,6 @@
+configuration,ms_per_step,tokens_per_s,speedup_vs_baseline,val_loss,test_ok,commit
+baseline,1073.5,3815,1.0,3.596765,1,042f550
+fp16_tc_no_ls,684.2,5986,1.57,5.204648,0,042f550
+fp16_tc_ls,704.9,5810,1.52,3.613331,0,042f550
+fp16_matmul_ls,641.5,6385,1.67,3.61209,0,042f550
+fp16_cache_ls,644.1,6359,1.67,3.612277,0,042f550
