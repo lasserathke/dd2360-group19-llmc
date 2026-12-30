@@ -1,63 +1,131 @@
 configuration,category,ms_per_step,percent_of_gpu_time
-baseline,cuBLAS matmuls: backward + attention,472.9,61.8
-baseline,Forward matmul (hand-written),223.6,29.2
+baseline,cuBLAS matmuls,474.9,61.7
+baseline,Forward matmul (hand-written),225.1,29.3
 baseline,Attention (non-matmul),26.2,3.4
-baseline,GELU,10.7,1.4
+baseline,GELU,10.8,1.4
 baseline,Optimizer (AdamW),9.8,1.3
-baseline,LayerNorm,7.3,1.0
-baseline,Classifier + loss,6.8,0.9
+baseline,LayerNorm,7.3,0.9
+baseline,Classifier + loss,6.7,0.9
 baseline,Bias gradient,5.6,0.7
-baseline,Residual,2.6,0.3
+baseline,Residual,2.7,0.3
 baseline,Embedding,0.2,0.0
-tensor_cores,Forward matmul (hand-written),220.1,55.1
-tensor_cores,cuBLAS matmuls: backward + attention,109.9,27.5
-tensor_cores,Attention (non-matmul),26.1,6.5
-tensor_cores,GELU,10.7,2.7
-tensor_cores,Optimizer (AdamW),9.7,2.4
+tensor_cores,Forward matmul (hand-written),220.4,55.2
+tensor_cores,cuBLAS matmuls,110.0,27.5
+tensor_cores,Attention (non-matmul),26.2,6.5
+tensor_cores,GELU,10.8,2.7
+tensor_cores,Optimizer (AdamW),9.8,2.4
 tensor_cores,LayerNorm,7.3,1.8
-tensor_cores,Classifier + loss,6.8,1.7
+tensor_cores,Classifier + loss,6.7,1.7
 tensor_cores,Bias gradient,5.6,1.4
-tensor_cores,Residual,2.6,0.7
+tensor_cores,Residual,2.7,0.7
 tensor_cores,Embedding,0.2,0.1
-fp16_tc_no_ls,Forward matmul (hand-written),220.0,55.1
-fp16_tc_no_ls,cuBLAS matmuls: backward + attention,109.9,27.6
-fp16_tc_no_ls,Attention (non-matmul),26.1,6.5
-fp16_tc_no_ls,GELU,10.7,2.7
-fp16_tc_no_ls,Optimizer (AdamW),9.7,2.4
+fp16_tc_no_ls,Forward matmul (hand-written),220.4,55.2
+fp16_tc_no_ls,cuBLAS matmuls,110.0,27.5
+fp16_tc_no_ls,Attention (non-matmul),26.2,6.5
+fp16_tc_no_ls,GELU,10.8,2.7
+fp16_tc_no_ls,Optimizer (AdamW),9.8,2.4
 fp16_tc_no_ls,LayerNorm,7.3,1.8
-fp16_tc_no_ls,Classifier + loss,6.8,1.7
+fp16_tc_no_ls,Classifier + loss,6.7,1.7
 fp16_tc_no_ls,Bias gradient,5.6,1.4
-fp16_tc_no_ls,Residual,2.6,0.7
+fp16_tc_no_ls,Residual,2.7,0.7
 fp16_tc_no_ls,Embedding,0.2,0.1
-fp16_tc_ls,Forward matmul (hand-written),219.9,55.1
-fp16_tc_ls,cuBLAS matmuls: backward + attention,109.9,27.6
-fp16_tc_ls,Attention (non-matmul),26.1,6.6
-fp16_tc_ls,GELU,10.7,2.7
-fp16_tc_ls,Optimizer (AdamW),9.7,2.4
+fp16_tc_ls,Forward matmul (hand-written),220.4,55.1
+fp16_tc_ls,cuBLAS matmuls,110.1,27.5
+fp16_tc_ls,Attention (non-matmul),26.2,6.5
+fp16_tc_ls,GELU,10.8,2.7
+fp16_tc_ls,Optimizer (AdamW),9.8,2.4
 fp16_tc_ls,LayerNorm,7.3,1.8
 fp16_tc_ls,Classifier + loss,6.7,1.7
 fp16_tc_ls,Bias gradient,5.6,1.4
-fp16_tc_ls,Residual,2.6,0.7
+fp16_tc_ls,Residual,2.7,0.7
 fp16_tc_ls,Embedding,0.2,0.1
-fp16_matmul_ls,Forward matmul (hand-written),222.8,53.9
+fp16_matmul_ls,Forward matmul (hand-written),223.6,54.0
 fp16_matmul_ls,FP32->FP16 cast,64.9,15.7
-fp16_matmul_ls,cuBLAS matmuls: backward + attention,56.1,13.6
-fp16_matmul_ls,Attention (non-matmul),26.2,6.4
-fp16_matmul_ls,GELU,10.7,2.6
+fp16_matmul_ls,cuBLAS matmuls,56.1,13.5
+fp16_matmul_ls,Attention (non-matmul),26.3,6.3
+fp16_matmul_ls,GELU,10.8,2.6
 fp16_matmul_ls,Optimizer (AdamW),9.8,2.4
 fp16_matmul_ls,LayerNorm,7.3,1.8
-fp16_matmul_ls,Classifier + loss,6.8,1.6
-fp16_matmul_ls,Bias gradient,5.7,1.4
-fp16_matmul_ls,Residual,2.6,0.6
+fp16_matmul_ls,Classifier + loss,6.7,1.6
+fp16_matmul_ls,Bias gradient,5.6,1.4
+fp16_matmul_ls,Residual,2.7,0.6
 fp16_matmul_ls,Embedding,0.2,0.1
-fp16_cache_ls,Forward matmul (hand-written),222.8,53.9
-fp16_cache_ls,FP32->FP16 cast,64.8,15.7
-fp16_cache_ls,cuBLAS matmuls: backward + attention,56.1,13.6
-fp16_cache_ls,Attention (non-matmul),26.2,6.4
-fp16_cache_ls,GELU,10.7,2.6
+fp16_cache_ls,Forward matmul (hand-written),223.6,54.0
+fp16_cache_ls,FP32->FP16 cast,64.9,15.7
+fp16_cache_ls,cuBLAS matmuls,56.1,13.6
+fp16_cache_ls,Attention (non-matmul),26.3,6.3
+fp16_cache_ls,GELU,10.8,2.6
 fp16_cache_ls,Optimizer (AdamW),9.8,2.4
 fp16_cache_ls,LayerNorm,7.3,1.8
-fp16_cache_ls,Classifier + loss,6.8,1.6
-fp16_cache_ls,Bias gradient,5.7,1.4
-fp16_cache_ls,Residual,2.6,0.6
+fp16_cache_ls,Classifier + loss,6.7,1.6
+fp16_cache_ls,Bias gradient,5.6,1.4
+fp16_cache_ls,Residual,2.7,0.6
 fp16_cache_ls,Embedding,0.2,0.1
+cublas_fp32,cuBLAS matmuls,661.2,89.2
+cublas_fp32,Attention (non-matmul),26.3,3.5
+cublas_fp32,GELU,10.9,1.5
+cublas_fp32,Bias add (cuBLAS forward),10.5,1.4
+cublas_fp32,Optimizer (AdamW),9.8,1.3
+cublas_fp32,LayerNorm,7.3,1.0
+cublas_fp32,Classifier + loss,6.7,0.9
+cublas_fp32,Bias gradient,5.6,0.8
+cublas_fp32,Residual,2.8,0.4
+cublas_fp32,Embedding,0.2,0.0
+cublas_selective,cuBLAS matmuls,175.7,68.9
+cublas_selective,Attention (non-matmul),26.1,10.2
+cublas_selective,GELU,10.7,4.2
+cublas_selective,Bias add (cuBLAS forward),10.3,4.0
+cublas_selective,Optimizer (AdamW),9.8,3.8
+cublas_selective,LayerNorm,7.3,2.8
+cublas_selective,Classifier + loss,6.7,2.6
+cublas_selective,Bias gradient,5.5,2.2
+cublas_selective,Residual,2.8,1.1
+cublas_selective,Embedding,0.2,0.1
+cublas_tf32,cuBLAS matmuls,133.9,62.8
+cublas_tf32,Attention (non-matmul),26.1,12.2
+cublas_tf32,GELU,10.7,5.0
+cublas_tf32,Bias add (cuBLAS forward),10.3,4.8
+cublas_tf32,Optimizer (AdamW),9.8,4.6
+cublas_tf32,LayerNorm,7.2,3.4
+cublas_tf32,Classifier + loss,6.7,3.1
+cublas_tf32,Bias gradient,5.5,2.6
+cublas_tf32,Residual,2.8,1.3
+cublas_tf32,Embedding,0.2,0.1
+cublaslt_fp32,cuBLAS matmuls,664.3,90.5
+cublaslt_fp32,Attention (non-matmul),26.3,3.6
+cublaslt_fp32,GELU,10.9,1.5
+cublaslt_fp32,Optimizer (AdamW),9.8,1.3
+cublaslt_fp32,LayerNorm,7.3,1.0
+cublaslt_fp32,Classifier + loss,6.7,0.9
+cublaslt_fp32,Bias gradient,5.6,0.8
+cublaslt_fp32,Residual,2.7,0.4
+cublaslt_fp32,Embedding,0.2,0.0
+cublaslt_selective,cuBLAS matmuls,175.5,71.8
+cublaslt_selective,Attention (non-matmul),26.1,10.7
+cublaslt_selective,GELU,10.7,4.4
+cublaslt_selective,Optimizer (AdamW),9.8,4.0
+cublaslt_selective,LayerNorm,7.2,3.0
+cublaslt_selective,Classifier + loss,6.7,2.7
+cublaslt_selective,Bias gradient,5.5,2.3
+cublaslt_selective,Residual,2.7,1.1
+cublaslt_selective,Embedding,0.2,0.1
+cublaslt_tf32,cuBLAS matmuls,133.9,66.0
+cublaslt_tf32,Attention (non-matmul),26.1,12.9
+cublaslt_tf32,GELU,10.7,5.3
+cublaslt_tf32,Optimizer (AdamW),9.8,4.8
+cublaslt_tf32,LayerNorm,7.2,3.6
+cublaslt_tf32,Classifier + loss,6.7,3.3
+cublaslt_tf32,Bias gradient,5.5,2.7
+cublaslt_tf32,Residual,2.7,1.3
+cublaslt_tf32,Embedding,0.2,0.1
+cublas_fp16_ls,cuBLAS matmuls,71.3,32.1
+cublas_fp16_ls,FP32->FP16 cast,71.1,32.0
+cublas_fp16_ls,Attention (non-matmul),26.3,11.8
+cublas_fp16_ls,GELU,10.8,4.9
+cublas_fp16_ls,Bias add (cuBLAS forward),10.5,4.7
+cublas_fp16_ls,Optimizer (AdamW),9.8,4.4
+cublas_fp16_ls,LayerNorm,7.3,3.3
+cublas_fp16_ls,Classifier + loss,6.7,3.0
+cublas_fp16_ls,Bias gradient,5.6,2.5
+cublas_fp16_ls,Residual,2.8,1.2
+cublas_fp16_ls,Embedding,0.2,0.1
